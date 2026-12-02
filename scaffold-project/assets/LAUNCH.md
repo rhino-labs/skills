@@ -13,8 +13,8 @@ Tick items as they are verified in production, not when the code is written.
 - [ ] Canonical URL on every page, absolute, on the one chosen host
 - [ ] OG image (1200×630) with `og:image:alt`, plus `og:title`, `og:description`, `og:url`, and `twitter:card` = `summary_large_image`
 - [ ] Link previews checked in iMessage, Slack, X and LinkedIn (each caches, so check after the final image is live)
-- [ ] `sitemap.xml` lists every public page and nothing private
-- [ ] `robots.txt` allows crawling and points at the sitemap; no leftover `noindex` from staging
+- [ ] `sitemap-index.xml` lists every public page and nothing private
+- [ ] `robots.txt` allows crawling and points at the sitemap by its real file name; no leftover `noindex` from staging
 - [ ] Structured data on the home page (`Organization`, and `SoftwareApplication` for the app)
 - [ ] `llms.txt` describing the product and linking the docs and MCP server
 - [ ] Search Console and Bing Webmaster Tools verified, sitemap submitted
@@ -33,7 +33,8 @@ Tick items as they are verified in production, not when the code is written.
 - [ ] "Sign in" and "Open app" links go to the web app host
 - [ ] `www` redirects to the apex (or the reverse) with a 301, and old or alternate domains redirect too
 - [ ] Security headers: HSTS, `X-Content-Type-Options`, `Referrer-Policy`, a Content Security Policy
-- [ ] Marketing pages are prerendered and cached; fonts are subset and preloaded
+- [ ] Every page is static HTML and cached; fonts are subset and preloaded
+- [ ] Production build used the production `SITE_URL` and `APP_URL` (check a canonical tag and the sign-in link)
 - [ ] Lighthouse run on a phone profile: performance, accessibility, SEO
 - [ ] Checked on a real iPhone in Safari, in light and dark mode
 - [ ] Analytics installed, and a cookie banner only if the analytics needs one
@@ -72,6 +73,22 @@ Tick items as they are verified in production, not when the code is written.
 - [ ] `/openapi.json` is correct, and either public on purpose or blocked
 - [ ] A status or uptime check on `/health`
 
+## Background work, uploads, push
+
+- [ ] Production queues, dead-letter queues and workflows exist, with production names
+- [ ] An alert on dead-letter queue depth
+- [ ] Every queue handler is safe to run twice
+- [ ] Cron triggers registered in production, with times checked in UTC
+- [ ] Production R2 bucket created, private, with CORS limited to the web app origin
+- [ ] R2 API token is scoped to that bucket only
+- [ ] Upload type allowlist and size limit enforced on confirm; an oversized upload is rejected and deleted
+- [ ] A user can't fetch another user's file
+- [ ] Abandoned uploads are cleaned up, and a deleted account's files are removed
+- [ ] APNs key, key ID and team ID set as production secrets
+- [ ] A push from the production Worker reaches a TestFlight build on a real device
+- [ ] Dead device tokens are removed on `410`
+- [ ] Tokens are removed on sign-out
+
 ## AI features
 
 - [ ] Every model call goes through the production AI Gateway; no provider is called directly
@@ -92,6 +109,7 @@ Tick items as they are verified in production, not when the code is written.
 - [ ] Tested in each target client (Claude, ChatGPT, Cursor, and the MCP Inspector)
 - [ ] Every tool has a clear description and honest read-only and destructive annotations
 - [ ] UI tools also return useful text for clients without UI support
+- [ ] If Code Mode is on: `search` and `execute` work in a real client, sensitive routes are unreachable through it, and the sandbox has no network access
 - [ ] `skills/list` returns the bundled skill, and its instructions match the current tools
 - [ ] Listed in the official MCP Registry (`server.json`) and any client directories that matter
 - [ ] Setup instructions on the marketing site
@@ -119,6 +137,8 @@ Tick items as they are verified in production, not when the code is written.
 - [ ] In-app purchases or subscriptions created, attached to the version, and tested in sandbox
 
 ## Launch day
+
+- [ ] `AGENTS.md` matches the repo: commands work, layout and rules are current
 
 - [ ] One full pass as a new user: site → web app or download → sign up → first useful action → MCP connect
 - [ ] The same pass with a second account, to confirm users can't see each other's data

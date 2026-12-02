@@ -55,6 +55,10 @@ Requirements from App Review that shape the first version:
 - If the app offers any third-party sign-in, it must offer Sign in with Apple.
 - If accounts can be created in the app, they must be deletable in the app. Add a delete-account route to the API and a button in settings now.
 
+## Uploads and push
+
+Both are optional and described in `platform.md`: uploads go straight to R2 with a presigned URL from the API (use a background `URLSession` upload task), and push uses APNs directly, with the app registering its device token and environment with the API after sign-in.
+
 ## Structure
 
 Keep it small until the app needs more:

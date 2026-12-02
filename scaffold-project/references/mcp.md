@@ -52,6 +52,58 @@ export default async function getProject({ id }: InferSchema<typeof schema>) {
 
 Write tools for what a person would ask an agent to do, not one tool per REST route. A handful of well-described tools beats a mirror of the API. Set the read-only and destructive annotations honestly; clients use them to decide when to ask the user.
 
+## Code Mode
+
+Ask the user every time whether this server should offer Code Mode. Don't decide for them.
+
+Code Mode is a second way to expose the API. Instead of one tool per job, the server offers two tools, `search` and `execute`. The model searches the OpenAPI document, then writes a short script against it, and the server runs that script in an isolated sandbox. Cloudflare's `@cloudflare/codemode` builds this straight from an OpenAPI document, which this stack already has.
+
+What to tell the user when asking:
+
+| | Curated tools only | Curated tools plus Code Mode |
+| --- | --- | --- |
+| Model sees | Each tool's schema, every session | Two small tools; the API is looked up on demand |
+| Good at | A few well-defined jobs, UI widgets | Chaining many calls, loops, filtering, covering a large API |
+| Reach | Only what you wrote tools for | Every API route the signed-in user may call |
+| Cost and maturity | Nothing extra | Needs the Workers Paid plan (Dynamic Workers); the package is marked experimental |
+
+Recommend it when the API has more than a couple of dozen operations or when users will ask for multi-step work. Recommend against it for a small API, or when every action should be individually approved by the user: inside `execute` there is no per-call approval.
+
+If yes, read `https://developers.cloudflare.com/agents/llms.txt` (Code Mode and "build a Code Mode MCP server") and then:
+
+- **Keep the curated server.** UI tools and skills stay as direct tools on the xmcp server; wrapping them in Code Mode would hide the widgets. Code Mode is a second endpoint on the same Worker, for example `/code/mcp` next to `/mcp`.
+- **Mount both under Hono.** Use xmcp's Hono adapter so one Hono app owns the Worker, with the same auth middleware in front of both routes:
+
+```ts
+import { DynamicWorkerExecutor } from "@cloudflare/codemode";
+import { openApiMcpServer } from "@cloudflare/codemode/mcp";
+import { createLegacyMcpHandler } from "agents/mcp";
+import spec from "./openapi.json";
+
+app.all("/code/mcp", (c) => {
+  const authorization = c.req.header("authorization")!;
+  const server = openApiMcpServer({
+    spec,
+    executor: new DynamicWorkerExecutor({ loader: c.env.LOADER }),
+    request: async ({ method, path, query, body }) => {
+      // The only place a request leaves the sandbox. Check `path` is a /v1 route, then call the API as the user.
+    },
+  });
+  return createLegacyMcpHandler(server, { route: "/code/mcp" })(c.req.raw, c.env, c.executionCtx);
+});
+```
+
+```jsonc
+// wrangler.jsonc
+{ "compatibility_flags": ["nodejs_compat"], "worker_loaders": [{ "binding": "LOADER" }] }
+```
+
+- **The sandbox has no network.** `DynamicWorkerExecutor` blocks `fetch` by default. Leave it that way; the `request` callback is the only exit.
+- **The user's token stays in the callback** and is never passed into the sandbox. Keep secrets out of the spec and out of API responses too, since generated code can read both.
+- **The API is the security boundary.** Generated code can call anything the user can, so every route must enforce its own permissions. Strip routes that shouldn't be reachable this way (account deletion, billing) from the spec you pass in, and reject them in `request` as well.
+- xmcp doesn't document Code Mode, so this pairing is untested by either project. Prove `search` and `execute` end to end in a real client, built with `xmcp build --cf`, before relying on it. If the two can't share a Worker, put Code Mode in its own small Worker (`apps/mcp-code`) with the same auth.
+- Mention the Code Mode endpoint in the bundled skill and the setup docs, so users know which URL to connect.
+
 ## Auth
 
 Better Auth in `apps/api` is the OAuth authorization server. The MCP server is the resource server.
