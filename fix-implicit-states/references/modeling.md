@@ -21,17 +21,9 @@ node scripts/check.mjs order.model.ts     # TypeScript model
 node scripts/check.mjs Order.tla          # TLA+ spec, reads Order.cfg beside it
 ```
 
-`check.mjs` checks npm for the newest `tla` release before every run and prints the version it used on the first line of its output:
+The first line of the output names the `tla` version used. The package is pre-1.0 and releases often, so the script runs the newest release through `npx` unless the project has `tla` installed, in which case it runs that one and prints `UPDATE AVAILABLE` when it's behind. `TLA_VERSION=x.y.z` pins a version (use it in CI).
 
-- **No `tla` in the project:** it runs the newest release through `npx`.
-- **`tla` installed in the project:** it runs the installed one. If a newer release exists it prints `UPDATE AVAILABLE` with the command. Run that update (it changes `package.json` and the lockfile, so mention it to the user), then rerun the check. If a result changes after an update, say so in the report.
-- **`TLA_VERSION=x.y.z`** pins a version and skips the lookup. Offline, it falls back to the last release the script was tested with.
-
-It runs with `-continue`, so one run explores the whole state space and reports every violated property. It prints the first trace found for each property, which is a shortest one because the search is breadth-first, and it counts the rest. Exit status: `0` clean, `1` findings, `2` the checker itself failed.
-
-To run the tool directly: `npx tla order.model.ts -noGenerateSpecTE`. Without `-noGenerateSpecTE` it writes `*_TTrace_*.tla` and `.bin` files next to the model on every violation. Without `-continue` it stops at the first violation. Exit codes follow TLC: `0` success, `11` deadlock, `12` safety violation, `13` liveness violation.
-
-The package is young (0.0.x) and releases often, which is why the script looks for updates each time. Install it in the project (`npm i -D tla`) once the model is committed, so a CI run uses a known version. See "Limits of the tool".
+One run explores the whole state space and prints a shortest trace per violated property. Exit status: `0` clean, `1` findings, `2` the checker itself failed.
 
 ## A TypeScript model
 
@@ -149,7 +141,9 @@ export const probeCancelling = () => order.status !== "cancelling";
 
 `check.mjs` reports each probe as `REACHABLE` with the length of the trace, or `UNREACHABLE`, which fails the run. Write one per state of the machine, one per end result, and one for each scenario you expect to matter ("cancelled after a charge was sent"). An unreachable probe means a guard is too strict, a bound is too small, or the code really has a dead state. Find out which.
 
-Also check the size. The script prints the distinct state count and depth. A lifecycle with three flags and an in-flight counter should have tens of states. If it has four, an action is never enabled. If it has millions, a bound is missing.
+Order matters: the checker reports only the first invariant a state breaks. Declare the real rules first, then probes from most to least specific, or a broad probe (`probePaid`) hides a narrower one (`probePaidAfterCancel`) and a rule.
+
+Also check the size the script prints. Very few states means an action is never enabled. Millions means a bound is missing. The count is of whole-world snapshots, not the machine's own states, so pending-event sets push it into the thousands. That is normal, but say so in the report so the user doesn't read it as the size of their machine.
 
 Then break it on purpose once: remove a guard you believe matters and confirm that a property fails. If nothing fails, the properties don't cover that guard.
 
@@ -213,8 +207,11 @@ TypeScript projects can use TLA+ too, if the user prefers a spec that isn't tied
 
 Found while testing `tla` 0.0.10. Recheck them if the installed version is newer.
 
-- **Pre-1.0 and changing quickly.** The limits below may be fixed in a newer release, and new ones may appear: when the script reports a version newer than 0.0.10, retest a limit before working around it. If a result looks wrong, reduce the model to a few lines and confirm the behavior before blaming the code under test.
-- **A model that imports needs an ES module package.** The checker follows Node's module rules. If the nearest `package.json` above the model or above a file it imports (which may be far up, even in the home folder) lacks `"type": "module"`, a file using `import` stops the run with "fails to load the ES module … as CommonJS" or "reads … as an ES module by its syntax". A model with no imports is unaffected. Options, in order: the project is already ESM (nothing to do); name the model and the machine's file `.mts`; or, with the user's agreement, keep the machine and its model in a small folder with its own `package.json` containing `{"type": "module"}`, as `references/example/` does. If none fits, copy the transition function into the model and add the table-driven conformance test described above.
+- **Pre-1.0.** When the script reports a newer version, retest a limit before working around it. If a result looks wrong, reduce the model to a few lines before blaming the code under test.
+- **A model that imports needs an ES module package.** If the nearest `package.json` lacks `"type": "module"`, imports fail with "fails to load the ES module … as CommonJS". Fixes, in order: name the files `.mts`; or, with the user's agreement, put the machine and model in a folder with its own `{"type": "module"}` `package.json`, as `references/example/` does; or copy the transition function into the model and add the conformance test above.
+- **Installing `tla` replaces the project's `tsc`** with its own TypeScript 6 (the sign is new errors such as `TS5107`). Don't install it; if it was, `npm uninstall tla && npm rebuild typescript`.
+- **Models import with the `.ts` extension**, which the project's typecheck may reject (`TS5097`). Enable `allowImportingTsExtensions` or exclude the model files, and mention the config change.
+- **Arrays built up inside an action make the check very slow.** Pass array literals, or call the imported function once per element, and cover what that skips with a unit test.
 - **`-coverage` runs out of memory on TypeScript models.** Use probes to find actions that never fire.
 - **Passing `-config` with a TypeScript model** makes the traces print in the compiler's internal encoding. Let the tags in the file define the properties.
 - **Not every TypeScript construct compiles.** The model is ordinary code, but keep it plain: no classes with hidden state, no I/O, no timers, no randomness. When the compiler rejects something, rewrite it more simply.

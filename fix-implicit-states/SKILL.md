@@ -22,7 +22,7 @@ Read the references when you reach the matching phase:
 - `references/modeling.md`: how to write the model, what the environment must be allowed to do, the properties to check, how to read the checker's output, and the tool's limits.
 - `references/example/`: one worked example, tested. `order.asis.model.ts` (as-is, finds two bugs), `order-machine.ts` (the explicit machine), `order.model.ts` (the model that drives it), and `Order.tla` with `Order.cfg` (the as-is model in TLA+, for codebases that aren't TypeScript).
 
-`scripts/check.mjs` runs the checker and prints one shortest counterexample per violated property. It needs Node only. Before every run it checks npm for a newer release of `tla`: with no project install it uses the newest one, and with a project install it prints `UPDATE AVAILABLE` and the command. When you see that, update the project's `tla` and rerun before trusting the result.
+`scripts/check.mjs` runs the checker and prints one shortest counterexample per violated property. It needs Node only and fetches the newest `tla` itself. If it prints `UPDATE AVAILABLE`, update the project's `tla` and rerun before trusting the result.
 
 ```bash
 node scripts/check.mjs path/to/order.model.ts
@@ -108,7 +108,7 @@ Write the final model (`<name>.model.ts`).
 Keep every property from Phase 3, restated on the new state. Add a probe per state. The check must pass with every probe reachable. Then:
 
 - Commit the model next to the machine, with the as-is model deleted or kept under a clearly named folder if the user wants the history.
-- Add a script (`"check:states": "node …/check.mjs …"` or the project's equivalent) and install `tla` as a dev dependency so the version is locked. Offer to run it in CI. Don't add it to CI unasked.
+- Add a script (`"check:states": "node …/check.mjs …"` or the project's equivalent). Don't install `tla` as a dependency: it replaces the project's `tsc`. To lock the version, set `TLA_VERSION`. Offer to run it in CI, but don't add it unasked.
 - Write down when to rerun: any change to the transition function, a new event or state, a new writer, or a change in what the environment can do.
 
 ## Report
