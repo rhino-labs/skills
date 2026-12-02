@@ -14,16 +14,21 @@
 // is never reached, and it is supposed to FAIL: the trace that breaks it proves the model can
 // get there. A probe that holds means the state is unreachable, which is reported as a problem.
 //
-// Uses the project's own `tla` if it is installed (node_modules/.bin/tla, searched upwards from
-// the spec). Otherwise runs `npx --yes tla@$TLA_VERSION`.
+// Before each run it asks npm for the newest `tla` release:
+//   - No `tla` installed in the project: runs the newest release with `npx`.
+//   - `tla` installed in the project (node_modules/.bin/tla, searched upwards from the spec):
+//     runs that one, and prints the update command if a newer release exists. It never
+//     changes the project's dependencies itself.
+//   - TLA_VERSION=x.y.z pins a version and skips the lookup.
+//   - npm unreachable: falls back to FALLBACK_VERSION, the last release this script was tested with.
 //
 // Exit status: 0 nothing violated and every probe reached, 1 findings, 2 the checker failed.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
-const TLA_VERSION = process.env.TLA_VERSION ?? "0.0.10";
+const FALLBACK_VERSION = "0.0.10";
 const [file, ...extra] = process.argv.slice(2);
 if (!file || file.startsWith("-")) {
   console.error("usage: node check.mjs <model.ts|Spec.tla> [tla options]");
@@ -67,8 +72,50 @@ const HEADERS = [
 const TRACE_LINE = /^(State \d+:|\/\\ |Back to state|Error: The (behavior up to this point is|following behavior constitutes a counter-example):?|\s|$)/;
 const isProbe = (name) => /^probe/i.test(name ?? "");
 
+const getLatestVersion = () => {
+  try {
+    const version = execFileSync("npm", ["view", "tla", "version"], {
+      encoding: "utf8",
+      timeout: 10_000,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return /^\d+\.\d+\.\d+/.test(version) ? version : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const getLocalVersion = (binary) => {
+  try {
+    const manifest = join(dirname(dirname(binary)), "tla", "package.json");
+    return JSON.parse(readFileSync(manifest, "utf8")).version;
+  } catch {
+    return undefined;
+  }
+};
+
 const local = findLocalBinary();
-const [command, prefix] = local ? [local, []] : ["npx", ["--yes", `tla@${TLA_VERSION}`]];
+const pinned = process.env.TLA_VERSION;
+const latest = pinned ? undefined : getLatestVersion();
+let version;
+let versionNote;
+if (local) {
+  version = getLocalVersion(local) ?? "unknown version";
+  versionNote = "installed in the project";
+  if (latest && latest !== version) {
+    versionNote += `. UPDATE AVAILABLE: ${latest}. Update with \`npm i -D tla@${latest}\` (or the project's package manager), then rerun`;
+  } else if (latest) versionNote += ", up to date";
+} else if (pinned) {
+  version = pinned;
+  versionNote = "pinned by TLA_VERSION";
+} else if (latest) {
+  version = latest;
+  versionNote = "newest release";
+} else {
+  version = FALLBACK_VERSION;
+  versionNote = "could not reach npm to check for updates; using the last tested release";
+}
+const [command, prefix] = local ? [local, []] : ["npx", ["--yes", `tla@${version}`]];
 const child = spawn(command, [...prefix, basename(spec), "-continue", "-noGenerateSpecTE", ...extra], {
   cwd: dirname(spec),
   stdio: ["ignore", "pipe", "pipe"],
@@ -137,6 +184,7 @@ child.on("close", (code) => {
   const probes = declaredProbes();
   const unreached = isFinished ? probes.filter((name) => !reached.has(name.toLowerCase())) : [];
 
+  console.log(`tla ${version} (${versionNote})`);
   console.log(`${basename(spec)}: ${stats || "no state count"}${depth}`);
   for (const finding of real) {
     const title = finding.kind === "deadlock" ? "DEADLOCK  a reachable state has no enabled action" : `VIOLATED  ${finding.kind} ${finding.name ?? ""}`;

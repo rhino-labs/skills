@@ -22,7 +22,7 @@ Read the references when you reach the matching phase:
 - `references/modeling.md`: how to write the model, what the environment must be allowed to do, the properties to check, how to read the checker's output, and the tool's limits.
 - `references/example/`: one worked example, tested. `order.asis.model.ts` (as-is, finds two bugs), `order-machine.ts` (the explicit machine), `order.model.ts` (the model that drives it), and `Order.tla` with `Order.cfg` (the as-is model in TLA+, for codebases that aren't TypeScript).
 
-`scripts/check.mjs` runs the checker and prints one shortest counterexample per violated property. It needs Node only:
+`scripts/check.mjs` runs the checker and prints one shortest counterexample per violated property. It needs Node only. Before every run it checks npm for a newer release of `tla`: with no project install it uses the newest one, and with a project install it prints `UPDATE AVAILABLE` and the command. When you see that, update the project's `tla` and rerun before trusting the result.
 
 ```bash
 node scripts/check.mjs path/to/order.model.ts

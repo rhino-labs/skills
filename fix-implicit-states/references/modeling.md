@@ -21,11 +21,17 @@ node scripts/check.mjs order.model.ts     # TypeScript model
 node scripts/check.mjs Order.tla          # TLA+ spec, reads Order.cfg beside it
 ```
 
-`check.mjs` uses the project's installed `tla` if there is one, and `npx tla@<pinned version>` otherwise. It runs with `-continue`, so one run explores the whole state space and reports every violated property. It prints the first trace found for each property, which is a shortest one because the search is breadth-first, and it counts the rest. Exit status: `0` clean, `1` findings, `2` the checker itself failed.
+`check.mjs` checks npm for the newest `tla` release before every run and prints the version it used on the first line of its output:
+
+- **No `tla` in the project:** it runs the newest release through `npx`.
+- **`tla` installed in the project:** it runs the installed one. If a newer release exists it prints `UPDATE AVAILABLE` with the command. Run that update (it changes `package.json` and the lockfile, so mention it to the user), then rerun the check. If a result changes after an update, say so in the report.
+- **`TLA_VERSION=x.y.z`** pins a version and skips the lookup. Offline, it falls back to the last release the script was tested with.
+
+It runs with `-continue`, so one run explores the whole state space and reports every violated property. It prints the first trace found for each property, which is a shortest one because the search is breadth-first, and it counts the rest. Exit status: `0` clean, `1` findings, `2` the checker itself failed.
 
 To run the tool directly: `npx tla order.model.ts -noGenerateSpecTE`. Without `-noGenerateSpecTE` it writes `*_TTrace_*.tla` and `.bin` files next to the model on every violation. Without `-continue` it stops at the first violation. Exit codes follow TLC: `0` success, `11` deadlock, `12` safety violation, `13` liveness violation.
 
-The package is young (0.0.x). Lock its version in the project (`npm i -D tla`) once the model is committed. See "Limits of the tool".
+The package is young (0.0.x) and releases often, which is why the script looks for updates each time. Install it in the project (`npm i -D tla`) once the model is committed, so a CI run uses a known version. See "Limits of the tool".
 
 ## A TypeScript model
 
@@ -64,7 +70,7 @@ JSDoc tags on exported functions add the rest:
 
 `references/example/order.asis.model.ts` uses each of the common ones.
 
-The model can import other modules, including the project's real code. That is the point of Phase 6: after the refactor, `order.model.ts` imports `transition` from the real machine and the checker explores the real function. Imports follow Node's rules: write the file extension (`./order-machine.ts`), and see the CommonJS note under "Limits of the tool". Only import pure code. A module that touches the network, the DOM, timers or a database at load time doesn't belong in a model.
+The model can import other modules, including the project's real code. That is the point of Phase 6: after the refactor, `order.model.ts` imports `transition` from the real machine and the checker explores the real function. Imports follow Node's rules: write the file extension (`./order-machine.ts`), and see the ES module note under "Limits of the tool". Only import pure code. A module that touches the network, the DOM, timers or a database at load time doesn't belong in a model.
 
 For the as-is model there is usually nothing pure to import, because the logic is tangled into handlers. Copy the guards and writes by hand, and cite `file:line` in a comment on each action so a reader can compare.
 
@@ -207,8 +213,8 @@ TypeScript projects can use TLA+ too, if the user prefers a spec that isn't tied
 
 Found while testing `tla` 0.0.10. Recheck them if the installed version is newer.
 
-- **Pre-1.0 and changing quickly.** Pin the version. If a result looks wrong, reduce the model to a few lines and confirm the behavior before blaming the code under test.
-- **Imports into a CommonJS package fail.** If the nearest `package.json` lacks `"type": "module"`, importing a `.ts` file that uses `import`/`export` stops with "fails to load the ES module … as CommonJS". Options, in order: the project is already ESM (nothing to do); name the machine's file `.mts`; or, with the user's agreement, keep the machine in a small folder with its own `package.json` containing `{"type": "module"}`. If none fits, copy the transition function into the model and add the table-driven conformance test described above.
+- **Pre-1.0 and changing quickly.** The limits below may be fixed in a newer release, and new ones may appear: when the script reports a version newer than 0.0.10, retest a limit before working around it. If a result looks wrong, reduce the model to a few lines and confirm the behavior before blaming the code under test.
+- **A model that imports needs an ES module package.** The checker follows Node's module rules. If the nearest `package.json` above the model or above a file it imports (which may be far up, even in the home folder) lacks `"type": "module"`, a file using `import` stops the run with "fails to load the ES module … as CommonJS" or "reads … as an ES module by its syntax". A model with no imports is unaffected. Options, in order: the project is already ESM (nothing to do); name the model and the machine's file `.mts`; or, with the user's agreement, keep the machine and its model in a small folder with its own `package.json` containing `{"type": "module"}`, as `references/example/` does. If none fits, copy the transition function into the model and add the table-driven conformance test described above.
 - **`-coverage` runs out of memory on TypeScript models.** Use probes to find actions that never fire.
 - **Passing `-config` with a TypeScript model** makes the traces print in the compiler's internal encoding. Let the tags in the file define the properties.
 - **Not every TypeScript construct compiles.** The model is ordinary code, but keep it plain: no classes with hidden state, no I/O, no timers, no randomness. When the compiler rejects something, rewrite it more simply.
