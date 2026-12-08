@@ -44,6 +44,28 @@ export default defineConfig({
 - Every built page is listed. Exclude anything that shouldn't be (a thank-you page) with the integration's `filter`.
 - If there is a blog or changelog, add `@astrojs/rss` with `src/pages/rss.xml.js`.
 
+## IndexNow (if needed)
+
+Skip this for a small landing page that rarely changes; the sitemap is enough. Add it when the site publishes or updates pages regularly (blog, changelog, docs, programmatic pages). IndexNow notifies Bing (which also feeds Copilot, DuckDuckGo, Yahoo, Ecosia and ChatGPT Search), Yandex, Naver, Seznam and Yep immediately on change. **Google does not support IndexNow** — it still relies on `sitemap-index.xml` and Search Console.
+
+**Explicit post-deploy ping (preferred when publishing regularly).** Generate a key (`openssl rand -hex 16`, 8–128 chars of `[a-zA-Z0-9-]`) and commit `public/<key>.txt` containing only the key in plain UTF-8 (no HTML or extra text). After a production `wrangler deploy` in CI, `POST` changed URLs (or the URLs from `dist/sitemap-0.xml` on a small site, up to 10,000 per request) to `https://api.indexnow.org/indexnow`:
+
+```json
+{
+  "host": "<domain>",
+  "key": "<key>",
+  "keyLocation": "https://<domain>/<key>.txt",
+  "urlList": ["https://<domain>/..."]
+}
+```
+
+- One call to `api.indexnow.org` fans out to every participating engine; don't ping Bing and Yandex separately.
+- Derive `host`, `keyLocation` and `urlList` from `SITE_URL`, and only run on production deploys — never submit preview or `*.workers.dev` URLs.
+- Run the ping from CI or a deploy script, not from a Worker at runtime (Workers share egress IPs and hit `429` rate limits).
+- Confirm `https://<domain>/<key>.txt` returns `200` `text/plain` with the raw key (not `404.astro`) before pinging, or IndexNow returns `403`.
+
+**Cloudflare Crawler Hints (zero-code alternative).** Turn on **Caching → Configuration → Crawler Hints** in the Cloudflare dashboard. It is free and pushes to IndexNow automatically, but it is zone-wide (covering `app.<domain>`, `api.<domain>` and `mcp.<domain>`) and passive (driven by cache misses rather than deploys, so Worker-served routes can be missed or noisy). Keep `X-Robots-Tag: noindex` on `app.<domain>` (see `web.md`) so private hosts aren't reported.
+
 ## Content
 
 Blog posts, changelog entries and docs are content collections, defined in `src/content.config.ts` with the `glob` loader and a Zod schema. Give every collection `title`, `description` and `pubDate` so head tags, the feed and OG images can be generated from the same fields.

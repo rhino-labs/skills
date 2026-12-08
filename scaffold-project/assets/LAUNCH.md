@@ -18,6 +18,7 @@ Tick items as they are verified in production, not when the code is written.
 - [ ] Structured data on the home page (`Organization`, and `SoftwareApplication` for the app)
 - [ ] `llms.txt` describing the product and linking the docs and MCP server
 - [ ] Search Console and Bing Webmaster Tools verified, sitemap submitted
+- [ ] If the site publishes regularly: IndexNow wired up (`/<key>.txt` live and post-deploy ping to `https://api.indexnow.org/indexnow` returning 200, or Cloudflare Crawler Hints on with `noindex` on private subdomains)
 
 ### Pages
 
