@@ -2,7 +2,7 @@
 
 Marketing: `<domain>` · Web app: `app.<domain>` · API: `api.<domain>` · MCP: `mcp.<domain>` · Bundle ID: `<bundle-id>`
 
-Tick items as they are verified in production, not when the code is written.
+Tick items as they are verified in production, not when the code is written. A partly done item stays unticked, with what is missing in brackets.
 
 ## Marketing site
 
@@ -30,9 +30,9 @@ Tick items as they are verified in production, not when the code is written.
 
 ### Domain and delivery
 
-- [ ] Custom domain on the Worker, HTTPS forced
+- [ ] Custom domain on the Worker, and plain HTTP redirects (Always Use HTTPS on for the zone)
 - [ ] "Sign in" and "Open app" links go to the web app host
-- [ ] `www` redirects to the apex (or the reverse) with a 301, and old or alternate domains redirect too
+- [ ] `www` resolves and redirects to the apex (or the reverse) with a 301, and old or alternate domains redirect too
 - [ ] Security headers: HSTS, `X-Content-Type-Options`, `Referrer-Policy`, a Content Security Policy
 - [ ] Every page is static HTML and cached; fonts are subset and preloaded
 - [ ] Production build used the production `SITE_URL` and `APP_URL` (check a canonical tag and the sign-in link)
@@ -61,8 +61,9 @@ Tick items as they are verified in production, not when the code is written.
 ## API and backend
 
 - [ ] Production D1 created, all migrations applied with `--remote`
-- [ ] Every secret set with `wrangler secret put`; nothing secret in `vars` or committed
-- [ ] `BETTER_AUTH_URL`, the cookie domain, trusted origins and every `*_URL` var are the production values
+- [ ] Every secret set to a real value, none left empty; nothing secret in config or committed
+- [ ] The auth base URL, the cookie domain, trusted origins and every `*_URL` value are the production ones
+- [ ] Development-only sign-in and dynamic client registration are off in production
 - [ ] CORS allows only the web app's production origin
 - [ ] Rate limits on auth routes and expensive routes
 - [ ] Bot protection (Turnstile) on public forms and sign-up
@@ -70,7 +71,7 @@ Tick items as they are verified in production, not when the code is written.
 - [ ] Error tracking wired for the API, site and app
 - [ ] D1 restore tested once with Time Travel
 - [ ] Auth email works from the real domain: SPF, DKIM and DMARC pass, and the message lands in the inbox
-- [ ] OAuth providers switched from test to production credentials, with production redirect URLs
+- [ ] Each sign-in provider has production credentials and the redirect URI `https://api.<domain>/api/auth/callback/<provider>` (Sign in with Claude admits only test users until the app passes review)
 - [ ] `/openapi.json` is correct, and either public on purpose or blocked
 - [ ] A status or uptime check on `/health`
 
@@ -106,8 +107,8 @@ Tick items as they are verified in production, not when the code is written.
 ## MCP server
 
 - [ ] Deployed at a stable URL (for example `mcp.<domain>`)
-- [ ] OAuth discovery works from a cold client: protected resource metadata, authorization server metadata, sign-in, consent, token
-- [ ] Tested in each target client (Claude, ChatGPT, Cursor, and the MCP Inspector)
+- [ ] OAuth works from a cold client: both metadata documents, the 401 challenge, Client ID Metadata Document registration, sign-in, consent, token
+- [ ] Tested in each target client (Claude, ChatGPT, Cursor, the MCP Inspector), with each widget rendered in a real host
 - [ ] Every tool has a clear description and honest read-only and destructive annotations
 - [ ] UI tools also return useful text for clients without UI support
 - [ ] If Code Mode is on: `search` and `execute` work in a real client, sensitive routes are unreachable through it, and the sandbox has no network access
@@ -140,8 +141,7 @@ Tick items as they are verified in production, not when the code is written.
 ## Launch day
 
 - [ ] `AGENTS.md` matches the repo: commands work, layout and rules are current
-
 - [ ] One full pass as a new user: site → web app or download → sign up → first useful action → MCP connect
 - [ ] The same pass with a second account, to confirm users can't see each other's data
-- [ ] Rollback known for each piece (`wrangler rollback`, phased release pause)
+- [ ] Rollback known for each piece (`wrangler rollback`, the `cf` equivalent, phased release pause)
 - [ ] Someone is watching logs and the support inbox for the first day

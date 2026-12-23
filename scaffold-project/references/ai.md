@@ -2,18 +2,18 @@
 
 Read this only if the product calls a language model. If it doesn't, build nothing here.
 
-When it does, every model call goes through Cloudflare AI Gateway. Don't add another gateway or router (Vercel AI Gateway, OpenRouter, a self-hosted proxy), and don't call a provider's API directly from a Worker. The gateway gives one place for provider keys, logs, cost, caching, rate limits and fallbacks, and it needs no extra service.
+When it does, every model call goes through Cloudflare AI Gateway. Don't add another gateway or router (Vercel AI Gateway, OpenRouter, a self-hosted proxy), and don't call a provider's API directly from a Worker.
 
 Check the current docs first: `https://developers.cloudflare.com/ai-gateway/llms.txt`. Model IDs and the SDK wiring change often, so take them from the docs and the gateway's model catalog, not from memory.
 
 ## Where the calls live
 
-Only `apps/api` calls models. The web app, iOS app and MCP server reach AI features through API routes like any other feature, so prompts, keys and limits stay on the server and every client gets the same behavior.
+Only `apps/api` calls models. The web app, iOS app and MCP server reach AI features through API routes.
 
 ## Setup
 
 1. Create a gateway named after the project (dashboard: AI → AI Gateway → Create Gateway, or the API). Use one gateway per environment (`<slug>-dev`, `<slug>-prod`) so dev traffic stays out of production logs and budgets.
-2. Add the AI binding to `apps/api/wrangler.jsonc` and put the gateway ID in `vars`:
+2. Add the AI binding to the API's config and the gateway ID to its variables (`wrangler.jsonc` form shown):
 
 ```jsonc
 { "ai": { "binding": "AI" }, "vars": { "AI_GATEWAY_ID": "<slug>-dev" } }
@@ -31,11 +31,11 @@ const result = await env.AI.run(
 
 With the Vercel AI SDK (streaming, tools, structured output), use `createAI` from `agents/models/ai-sdk` with `{ binding: env.AI, id: env.AI_GATEWAY_ID }`. The older `ai-gateway-provider` package is deprecated.
 
-Always pass `metadata.userId`. It makes logs searchable per user and lets spend limits apply per user.
+Always pass `metadata.userId`; per-user spend limits depend on it.
 
 ## Provider keys
 
-Store provider keys in the gateway (Provider Keys → Add API Key, kept in Secrets Store), not in Worker secrets. The Worker then never sees a provider key, and rotating one needs no deploy.
+Store provider keys in the gateway (Provider Keys → Add API Key, kept in Secrets Store), not in Worker secrets.
 
 The gateway picks credentials in this order: a key sent on the request, then a stored key, then Unified Billing (Cloudflare's prepaid credits). If the user wants their own provider accounts billed, turn on "Require provider credentials" so a missing key fails loudly and doesn't silently spend credits. Ask the user which they want.
 
