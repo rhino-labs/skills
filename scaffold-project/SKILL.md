@@ -1,6 +1,6 @@
 ---
 name: scaffold-project
-description: Scaffold a new product on a fixed stack. The stack is a Cloudflare Workers backend with a Hono REST API and one OpenAPI document for every client, Better Auth, Reylo for typed SQL on D1, a static Astro marketing site, a TanStack Start web app on its own subdomain, UI SDK components, an xmcp MCP server (Effect UI widgets, skills over MCP, optional Code Mode), a native SwiftUI iOS app, and Cloudflare primitives for background jobs, R2 uploads, APNs push and AI Gateway. It asks which pieces are wanted, builds them in dependency order with a working request through each layer, and leaves an `AGENTS.md` and a launch checklist (favicon, sitemap, OG images, legal pages, App Store and MCP listing items) in the repo. Use when the user asks to scaffold, bootstrap, start, set up or kick off a new project, app, product or monorepo, or asks for "my usual stack".
+description: Scaffold a new product on a fixed stack. The stack is a Cloudflare Workers backend with a Hono REST API and one OpenAPI document for every client, Effect for the logic behind the routes, Better Auth, Reylo for typed SQL on D1, a static Astro marketing site, a TanStack Start web app on its own subdomain, UI SDK components, an xmcp MCP server (Effect UI widgets, skills over MCP, optional Code Mode), a native SwiftUI iOS app, and Cloudflare primitives for background jobs, R2 uploads, APNs push and AI Gateway. It asks which pieces are wanted, builds them in dependency order with a working request through each layer, and leaves an `AGENTS.md` and a launch checklist (favicon, sitemap, OG images, legal pages, App Store and MCP listing items) in the repo. Use when the user asks to scaffold, bootstrap, start, set up or kick off a new project, app, product or monorepo, or asks for "my usual stack".
 ---
 
 # Scaffold project
@@ -11,6 +11,7 @@ Set up a new product on the stack below, one layer at a time, proving each layer
 | --- | --- | --- |
 | Backend | Cloudflare Workers, D1 | [references/api.md](references/api.md) |
 | REST API | Hono + `@hono/zod-openapi` | [references/api.md](references/api.md) |
+| Backend logic | Effect (services, typed errors, retries) behind the routes, queue consumers and cron handlers | [references/api.md](references/api.md) |
 | Auth | Better Auth (mounted in the API Worker) | [references/auth-db.md](references/auth-db.md) |
 | Database access | Reylo (typed `.sql` imports) | [references/auth-db.md](references/auth-db.md) |
 | Marketing site | Astro, static, on Workers at `<domain>` | [references/site.md](references/site.md) |
@@ -30,6 +31,7 @@ Before writing each layer, fetch its current docs and prefer them over the refer
 - Reylo: `https://reylo.dev/llms.txt`
 - xmcp: `https://xmcp.dev/llms.txt`
 - UI SDK: `https://ui-sdk.dev/docs/react/llms.txt`
+- Effect: `node_modules/effect/AGENTS.md` and the `ai-docs/` beside it. Effect 4 renamed much of v3, so don't write it from memory.
 - Effect UI: `https://github.com/Effect-TS/ui` (README, and `AGENTS.md` inside the installed package)
 - Better Auth: `https://better-auth.com/docs/llms.txt`
 - TanStack Start: `https://tanstack.com/start/latest/docs/framework/react/hosting`

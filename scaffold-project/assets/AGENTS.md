@@ -66,6 +66,7 @@ Use these, and don't add an alternative next to them.
 | For | Use |
 | --- | --- |
 | API | Hono with `@hono/zod-openapi` |
+| Backend logic | Effect services in `apps/api/src/services`, run from handlers with `runtimeFor(env)` |
 | Auth | Better Auth |
 | Database | D1, queried through Reylo |
 | Web app | TanStack Start |
@@ -94,6 +95,7 @@ Read the current docs, not memory.
 - Hono: `https://hono.dev/llms.txt`
 - xmcp: `https://xmcp.dev/llms.txt` (and `apps/mcp/AGENTS.md`)
 - UI SDK: `node_modules/@ui-sdk/react/docs/llms.txt`
+- Effect: `node_modules/effect/AGENTS.md` (v4; don't write it from memory)
 - Effect UI: `node_modules/@effect/ui/AGENTS.md`
 - Astro: `https://docs.astro.build` (and `apps/site/AGENTS.md`)
 - Cloudflare: `https://developers.cloudflare.com/llms.txt`; the `cf` CLI: `https://developers.cloudflare.com/cf/llms.txt`

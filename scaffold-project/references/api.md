@@ -56,6 +56,59 @@ export default app;
 
 Mount Better Auth before the versioned routes (see `auth-db.md`), and put `requireUser` on `/v1/*`.
 
+## Effect behind the routes
+
+Write everything a handler, queue consumer, cron handler or Workflow step does as Effect (`effect` v4) services in `src/services`. Hono, zod and the route definitions stay as above: the OpenAPI document and the `hc` types come from them. Better Auth and the Reylo query files stay plain too. Effect UI is only for MCP widgets (`mcp.md`).
+
+```ts
+// src/services/Projects.ts
+import { Context, Effect, Layer, ManagedRuntime, Schema } from "effect";
+
+export class WorkerEnv extends Context.Service<WorkerEnv, Env>()("api/WorkerEnv") {}
+
+export class ProjectNotFound extends Schema.TaggedError<ProjectNotFound>()("ProjectNotFound", { id: Schema.String }) {}
+
+export class Projects extends Context.Service<Projects, {
+  get(id: string, userId: string): Effect.Effect<Project, ProjectNotFound>;
+}>()("api/Projects") {
+  static readonly layer = Layer.effect(Projects, Effect.gen(function* () {
+    const env = yield* WorkerEnv;
+    const get = Effect.fn("Projects.get")(function* (id: string, userId: string) {
+      const row = yield* Effect.promise(() => /* Reylo query on env.DB */);
+      if (!row) return yield* new ProjectNotFound({ id });
+      return row;
+    });
+    return Projects.of({ get });
+  }));
+}
+
+// src/runtime.ts
+const AppLayer = Layer.mergeAll(Projects.layer);
+let runtime: ManagedRuntime.ManagedRuntime<Layer.Success<typeof AppLayer>, never> | undefined;
+export const runtimeFor = (env: Env) =>
+  (runtime ??= ManagedRuntime.make(AppLayer.pipe(Layer.provide(Layer.succeed(WorkerEnv, env)))));
+
+// the handler
+app.openapi(getProject, (c) =>
+  runtimeFor(c.env).runPromise(
+    Projects.use((p) => p.get(c.req.valid("param").id, c.var.user.id)).pipe(
+      Effect.match({
+        onSuccess: (project) => c.json(project, 200),
+        onFailure: () => c.json({ error: { code: "not_found", message: "No such project" } }, 404),
+      }),
+    ),
+  ),
+);
+```
+
+- **Bindings reach services through `WorkerEnv`**, built from the first request's `env`. Don't import `env` from `cloudflare:workers`: `scripts/contract.ts` loads the app in Node.
+- **One tagged error per failure the client can act on**, matched to a status in the handler. `Effect.match` must handle every one, and each branch returns `c.json(body, status)` so the status reaches the `hc` types.
+- **Wrap Reylo and other must-succeed promises in `Effect.promise`.** A rejection becomes a defect, `runPromise` rejects, and `app.onError` answers 500.
+- **Calls to another service** (APNs, AI Gateway, webhooks) use `Effect.tryPromise` with a tagged error, `Effect.timeout`, and `Effect.retry` with a `Schedule`.
+- **Queue, cron and Workflow handlers** run the same services with `runtimeFor(env).runPromise(...)`. Queues and Workflows already retry, so don't add `Effect.retry` around a whole job.
+- Request and response schemas stay zod. Don't add a second `Schema` copy of a route's shape.
+- One `effect` version across the workspace (`apps/mcp` uses it for Effect UI).
+
 ## `packages/api-client`
 
 The client's types are generated and committed. Don't import `AppType` from the API's source, even as a type: it drags the API's binding types and Reylo `.sql` types into every consumer's type check.

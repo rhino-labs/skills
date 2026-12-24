@@ -2,7 +2,7 @@
 
 Build each of these only when the product needs it, with the Cloudflare primitive named here and nothing else: no Inngest, Trigger.dev, BullMQ or external cron; no S3, UploadThing or uploads proxied through the Worker; no Firebase, OneSignal or Expo push service.
 
-All three live in `apps/api`. Take binding syntax from the Cloudflare docs for the CLI the API uses (`api.md`).
+All three live in `apps/api`, with their logic in Effect services (`api.md`). Take binding syntax from the Cloudflare docs for the CLI the API uses (`api.md`).
 
 ## Background work
 
